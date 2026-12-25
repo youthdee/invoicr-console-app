@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace Invoicr.ConsoleApp;
 
-public class App
+public class InvoicrApp
 {
     //repozitáře
     private readonly SupplierRepository suplierRepository;
@@ -19,7 +19,7 @@ public class App
     private readonly AppSettings appSettings;
 
     //konstruktor, inicializuje celou aplikaci
-    public App()
+    public InvoicrApp()
     {
         //pokud neexsitují appsettings.json, tak zkusíme appsettings.template.json
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
