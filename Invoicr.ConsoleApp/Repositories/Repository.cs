@@ -33,7 +33,7 @@ public abstract class Repository<Item> where Item : class, IObjectWithId<int>, n
     //schválně neinicializuji, abych měl jistotu že jsou data načtená
     //Dalo by se říct, že to je takový IQueryable, neboli množina entit z databáze (definice select dotazu)
     //To nám hraje do karet, protože IQueryable a List mají LINQ. (queryable má ještě nadstavbu)
-    public List<Item> Items { get; set; }
+    public List<Item> Items { get; set; } = new();
 
     /// <summary>
     /// Jednoduchý konstruktor. Nepovinný argument preload, který přednačte data do Items.
@@ -254,8 +254,10 @@ public abstract class Repository<Item> where Item : class, IObjectWithId<int>, n
             int index = Items.FindIndex(x => x.Id.Equals(id));
             if (index != -1)
             {
+                item.Id = id;
                 Items[index] = item;
                 Save();
+                result = item;
             }
         }
         catch (Exception e)
@@ -286,6 +288,7 @@ public abstract class Repository<Item> where Item : class, IObjectWithId<int>, n
             {
                 Items.Remove(item);
                 Save();
+                result = true;
             }
             else
             {
@@ -296,7 +299,7 @@ public abstract class Repository<Item> where Item : class, IObjectWithId<int>, n
         catch (Exception e)
         {
             Console.WriteLine(
-                $"Nastala neočekávaná chyba při vytváření objektu třídy {nameof(Item)}. Zkuste prosím operaci znovu.\n {e.ToString()}");
+                $"Nastala neočekávaná chyba při mazání objektu třídy {nameof(Item)}. Zkuste prosím operaci znovu.\n {e.ToString()}");
             //throw; 
         }
 
@@ -314,5 +317,5 @@ public abstract class Repository<Item> where Item : class, IObjectWithId<int>, n
     /// Jednoduchá funkce pro inkrementaci Idček.
     /// </summary>
     /// <returns></returns>
-    public int NextId() => Items.Count > 0 ? Items[Items.Count - 1].Id + 1 : 1;
+    public int NextId() => Items.Count > 0 ? Items.Max(x => x.Id) + 1 : 1;
 }

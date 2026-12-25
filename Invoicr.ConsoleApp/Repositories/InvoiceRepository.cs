@@ -52,7 +52,7 @@ public class InvoiceRepository : Repository<Invoice>
                     var prop = properties[i];
                     var value = values[i];
                     //musíme zpět konvertovat
-                    object convertedValue = base.ConvertValue(value, prop.PropertyType);
+                    object? convertedValue = base.ConvertValue(value, prop.PropertyType);
                     prop.SetValue(item, convertedValue);
                 }
 

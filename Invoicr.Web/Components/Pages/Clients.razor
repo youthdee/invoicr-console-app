@@ -1,0 +1,294 @@
+@page "/clients"
+@inject ClientRepository ClientRepo
+@inject InvoiceRepository InvoiceRepo
+
+<PageTitle>Odběratelé – Invoicr</PageTitle>
+
+<div class="page-header">
+    <h1>Odběratelé</h1>
+    <button class="btn btn-primary" @onclick="StartAdd">
+        @(showForm && editingId == null ? "Zavřít formulář" : "+ Přidat odběratele")
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success")">@statusMessage</div>
+}
+
+@if (showForm)
+{
+    <div class="card">
+        <h2>@(editingId.HasValue ? $"Úprava odběratele (ID {editingId})" : "Nový odběratel")</h2>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Název / Jméno *</label>
+                <input class="form-control" @bind="name" />
+            </div>
+            <div class="form-group">
+                <label>IČO *</label>
+                <input type="number" class="form-control" @bind="ico" />
+            </div>
+            <div class="form-group">
+                <label class="checkbox-row">
+                    <input type="checkbox" @bind="vatPayer" />
+                    Plátce DPH
+                </label>
+            </div>
+            @if (vatPayer)
+            {
+                <div class="form-group">
+                    <label>DIČ (číselná část)</label>
+                    <input type="number" class="form-control" @bind="dic" />
+                </div>
+            }
+            <div class="form-group">
+                <label>Ulice *</label>
+                <input class="form-control" @bind="street" />
+            </div>
+            <div class="form-group">
+                <label>Číslo popisné *</label>
+                <input class="form-control" @bind="houseNumber" />
+            </div>
+            <div class="form-group">
+                <label>Město *</label>
+                <input class="form-control" @bind="city" />
+            </div>
+            <div class="form-group">
+                <label>PSČ *</label>
+                <input type="number" class="form-control" @bind="psc" />
+            </div>
+            <div class="form-group">
+                <label>Email *</label>
+                <input type="email" class="form-control" @bind="email" />
+            </div>
+            <div class="form-group">
+                <label>Popis</label>
+                <input class="form-control" @bind="description" />
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-primary" @onclick="SaveClient">Uložit do CSV</button>
+            <button class="btn btn-outline" @onclick="CancelForm">Zrušit</button>
+        </div>
+    </div>
+}
+
+<div class="card">
+    @if (ClientRepo.Items.Count == 0)
+    {
+        <p class="muted">V souboru clients.csv zatím nejsou žádní odběratelé.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Název</th>
+                        <th>IČO</th>
+                        <th>DPH / DIČ</th>
+                        <th>Adresa</th>
+                        <th>Email</th>
+                        <th>Popis</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var client in ClientRepo.Items)
+                    {
+                        <tr>
+                            <td>@client.Id</td>
+                            <td><strong>@client.Name</strong></td>
+                            <td class="nowrap">@client.ICO</td>
+                            <td class="nowrap">
+                                @if (client.VatPayer)
+                                {
+                                    <span class="badge badge-yes">Ano</span>
+                                    @if (client.DIC.HasValue)
+                                    {
+                                        <span class="muted"> (@client.DIC)</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="badge badge-no">Ne</span>
+                                }
+                            </td>
+                            <td>@client.Address</td>
+                            <td>@client.Email</td>
+                            <td class="muted">@client.Description</td>
+                            <td class="actions-cell">
+                                <button class="btn btn-outline btn-sm" @onclick="() => StartEdit(client)">Upravit</button>
+                                <button class="btn btn-danger btn-sm" @onclick="() => DeleteClient(client)">Smazat</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    // stav formuláře - když je editingId null, tak přidáváme nového, jinak upravujeme existujícího
+    private bool showForm;
+    private int? editingId;
+    private string? statusMessage;
+    private bool isError;
+
+    // pole formuláře odběratele
+    private string name = string.Empty;
+    private string description = string.Empty;
+    private int ico;
+    private bool vatPayer;
+    private int? dic;
+    private string street = string.Empty;
+    private string houseNumber = string.Empty;
+    private string city = string.Empty;
+    private int psc;
+    private string email = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        // čerstvé načtení z CSV při otevření stránky
+        ClientRepo.Load();
+        InvoiceRepo.Load();
+    }
+
+    // otevře prázdný formulář pro nového odběratele
+    private void StartAdd()
+    {
+        statusMessage = null;
+        if (showForm && editingId == null)
+        {
+            showForm = false;
+            return;
+        }
+
+        editingId = null;
+        name = string.Empty;
+        description = string.Empty;
+        ico = 0;
+        vatPayer = false;
+        dic = null;
+        street = string.Empty;
+        houseNumber = string.Empty;
+        city = string.Empty;
+        psc = 0;
+        email = string.Empty;
+        showForm = true;
+    }
+
+    // předvyplní formulář daty vybraného odběratele pro editaci
+    private void StartEdit(Client client)
+    {
+        statusMessage = null;
+        editingId = client.Id;
+        name = client.Name;
+        description = client.Description ?? string.Empty;
+        ico = client.ICO;
+        vatPayer = client.VatPayer;
+        dic = client.DIC;
+        street = client.Address.Street;
+        houseNumber = client.Address.Number;
+        city = client.Address.City;
+        psc = client.Address.PSC;
+        email = client.Email;
+        showForm = true;
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        editingId = null;
+    }
+
+    // společné uložení pro vytvoření i editaci odběratele do clients.csv
+    private void SaveClient()
+    {
+        isError = false;
+        statusMessage = null;
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(street) ||
+            string.IsNullOrWhiteSpace(city) || string.IsNullOrWhiteSpace(houseNumber) ||
+            string.IsNullOrWhiteSpace(email))
+        {
+            isError = true;
+            statusMessage = "Vyplňte všechna povinná pole označená hvězdičkou.";
+            return;
+        }
+
+        var client = new Client
+        {
+            Id = editingId ?? ClientRepo.NextId(),
+            Name = name.Trim(),
+            Description = description.Trim(),
+            ICO = ico,
+            VatPayer = vatPayer,
+            DIC = vatPayer ? dic : null, // neplátci DPH DIČ neukládáme
+            Email = email.Trim(),
+            Address = new Address
+            {
+                Street = street.Trim(),
+                Number = houseNumber.Trim(),
+                City = city.Trim(),
+                PSC = psc
+            }
+        };
+
+        if (editingId.HasValue)
+        {
+            if (ClientRepo.Update(editingId.Value, client) != null)
+            {
+                statusMessage = $"Odběratel '{client.Name}' byl upraven.";
+                CancelForm();
+            }
+            else
+            {
+                isError = true;
+                statusMessage = "Nepodařilo se upravit odběratele.";
+            }
+        }
+        else
+        {
+            if (ClientRepo.Create(client) != null)
+            {
+                statusMessage = $"Odběratel '{client.Name}' byl přidán do CSV.";
+                CancelForm();
+            }
+            else
+            {
+                isError = true;
+                statusMessage = "Nepodařilo se uložit odběratele.";
+            }
+        }
+    }
+
+    private void DeleteClient(Client client)
+    {
+        isError = false;
+        InvoiceRepo.Load();
+
+        // hlídám cizí klíč ručně (v CSV není databázový constraint), aby po smazání nezmizely faktury při Load()
+        if (InvoiceRepo.Items.Any(i => i.ClientId == client.Id))
+        {
+            isError = true;
+            statusMessage = $"Odběratele '{client.Name}' nelze smazat, protože je použit na existující faktuře.";
+            return;
+        }
+
+        if (ClientRepo.Delete(client.Id) == true)
+        {
+            statusMessage = $"Odběratel '{client.Name}' byl smazán.";
+        }
+        else
+        {
+            isError = true;
+            statusMessage = "Nepodařilo se smazat odběratele.";
+        }
+    }
+}

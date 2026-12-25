@@ -1,0 +1,15 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="card">
+                <h2>Stránka nenalezena</h2>
+                <p class="muted">Požadovaná adresa neexistuje.</p>
+                <a class="btn btn-primary" href="/">Zpět na přehled faktur</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <a class="brand" href="/">Invoicr</a>
+            <nav class="nav-links">
+                <NavLink href="/" Match="NavLinkMatch.All" class="nav-link">Faktury</NavLink>
+                <NavLink href="/clients" class="nav-link">Odběratelé</NavLink>
+                <NavLink href="/suppliers" class="nav-link">Dodavatelé</NavLink>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui">
+    Došlo k neočekávané chybě.
+    <a href="" class="reload">Obnovit</a>
+    <a class="dismiss">✕</a>
+</div>
