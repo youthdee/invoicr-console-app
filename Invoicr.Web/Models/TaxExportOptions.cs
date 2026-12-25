@@ -17,33 +17,33 @@ public class InvoicrWebSettings
     public int InvoiceStep { get; set; } = 1;
 }
 
-// Nastavení údajů pro export přiznání DPFDP7 na finančák.
+// Nastavení údajů pro export přiznání DPFDP7 pro Finanční úřad.
 // Výchozí hodnoty se berou z appsettings.json, ale v UI si je uživatel může před stažením upravit.
 public class TaxExportOptions
 {
     // kód územního finančního orgánu (např. 451 = FÚ pro hl. m. Prahu, 452 = Středočeský kraj)
     public string CUfo { get; set; } = "451";
 
-    // kód konkrétního územního pracoviště FÚ
+    // kód konkrétního územního pracoviště FÚ (např. 2001 = Územní pracoviště pro Prahu 1)
     public string CPracUfo { get; set; } = "2001";
 
-    // rodné číslo poplatníka - může být zadané i s lomítkem, exportér si ho pak očistí
-    public string RodneCislo { get; set; } = "9001011234";
+    // rodné číslo poplatníka - může být zadané i s lomítkem, exportér si ho pak očistí (výchozí je dělitelné 11)
+    public string RodneCislo { get; set; } = "9001011239";
 
-    // zdaňovací období (rok), pro který přiznání generujeme
-    public int TaxYear { get; set; } = DateTime.Today.Year;
+    // zdaňovací období (formulář DPFDP7 v EPO přijímá 2024 nebo 2025)
+    public int TaxYear { get; set; } = 2025;
 
     // výdajový paušál dle § 7 ZDP v procentech (60 % je standard pro volnou živnost)
     public int ExpenseRatePercent { get; set; } = 60;
 
-    // základní roční sleva na poplatníka dle § 35ba ZDP (30 840 Kč)
+    // základní roční sleva na poplatníka dle § 35ba odst. 1 písm. a) ZDP (30 840 Kč)
     public decimal TaxpayerCredit { get; set; } = 30840m;
 
     // základní sazba daně z příjmů fyzických osob (15 %)
     public decimal TaxRatePercent { get; set; } = 15m;
 
-    // popis činnosti do Přílohy č. 1 (VetaT)
-    public string ActivityDescription { get; set; } = "Živnost volná - služby";
+    // kód hlavní ekonomické činnosti CZ-NACE do Přílohy č. 1 (např. 620100 = Programování)
+    public string CNace { get; set; } = "620100";
 
     // Udělám si mělkou kopii, aby úpravy ve formuláři nebo v endpointu nepřepisovaly sdílenou konfiguraci z DI.
     public TaxExportOptions Clone()
@@ -57,7 +57,7 @@ public class TaxExportOptions
             ExpenseRatePercent = ExpenseRatePercent,
             TaxpayerCredit = TaxpayerCredit,
             TaxRatePercent = TaxRatePercent,
-            ActivityDescription = ActivityDescription
+            CNace = CNace
         };
     }
 }

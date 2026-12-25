@@ -51,7 +51,8 @@ app.MapGet("/api/export/tax-xml", (
     string? cUfo,
     string? cPracUfo,
     string? rodneCislo,
-    int? expenseRate) =>
+    int? expenseRate,
+    string? cNace) =>
 {
     TaxExportOptions options = defaultOptions.Value.Clone();
 
@@ -60,6 +61,7 @@ app.MapGet("/api/export/tax-xml", (
     if (!string.IsNullOrWhiteSpace(cPracUfo)) options.CPracUfo = cPracUfo;
     if (!string.IsNullOrWhiteSpace(rodneCislo)) options.RodneCislo = rodneCislo;
     if (expenseRate.HasValue) options.ExpenseRatePercent = expenseRate.Value;
+    if (!string.IsNullOrWhiteSpace(cNace)) options.CNace = cNace;
 
     byte[] xmlBytes = exporter.ExportXml(supplierId, options);
     return Results.File(xmlBytes, "application/xml", "DPFDP7_export.xml");

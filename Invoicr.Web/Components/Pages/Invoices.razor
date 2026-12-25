@@ -18,10 +18,10 @@
            href="@BuildExportUrl()"
            download="DPFDP7_export.xml"
            data-enhance-nav="false">
-            Exportovat XML pro finančák
+            Exportovat EPO XML pro Finanční úřad
         </a>
         <button class="btn btn-outline" @onclick="() => showTaxSettings = !showTaxSettings">
-            @(showTaxSettings ? "Skrýt údaje pro FÚ" : "Údaje pro FÚ")
+            @(showTaxSettings ? "Skrýt údaje pro Finanční úřad" : "Údaje pro Finanční úřad")
         </button>
         <button class="btn btn-primary" @onclick="ToggleNewInvoiceForm">
             @(showAddForm ? "Zavřít formulář" : "+ Nová faktura")
@@ -43,12 +43,12 @@
     <div class="stat-card">
         <div class="stat-label">Paušální výdaje (@summary.ExpenseRatePercent % § 7)</div>
         <div class="stat-value">@summary.Expenses.ToString("N0") Kč</div>
-        <div class="stat-sub">Dílčí ZD: @summary.TaxBase.ToString("N0") Kč</div>
+        <div class="stat-sub">Dílčí základ daně: @summary.TaxBase.ToString("N0") Kč</div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Daň @taxOptions.TaxRatePercent % před slevou</div>
         <div class="stat-value">@summary.TaxBeforeCredit.ToString("N0") Kč</div>
-        <div class="stat-sub">Zaokrouhlený ZD: @summary.RoundedTaxBase.ToString("N0") Kč</div>
+        <div class="stat-sub">Zaokrouhlený základ daně: @summary.RoundedTaxBase.ToString("N0") Kč</div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Daň k úhradě</div>
@@ -76,7 +76,7 @@
                 <input type="number" class="form-control" @bind="taxOptions.TaxYear" @bind:after="RefreshSummary" />
             </div>
             <div class="form-group">
-                <label>Kód FÚ (c_ufo)</label>
+                <label>Kód finančního úřadu (c_ufo)</label>
                 <input class="form-control" @bind="taxOptions.CUfo" />
             </div>
             <div class="form-group">
@@ -85,7 +85,11 @@
             </div>
             <div class="form-group">
                 <label>Rodné číslo (RČ)</label>
-                <input class="form-control" @bind="taxOptions.RodneCislo" placeholder="např. 9001011234" />
+                <input class="form-control" @bind="taxOptions.RodneCislo" placeholder="např. 9001011239" />
+            </div>
+            <div class="form-group">
+                <label>Kód činnosti (CZ-NACE)</label>
+                <input class="form-control" @bind="taxOptions.CNace" placeholder="např. 620100" />
             </div>
             <div class="form-group">
                 <label>Výdajový paušál (%)</label>
@@ -391,6 +395,8 @@
             query.Add($"cPracUfo={Uri.EscapeDataString(taxOptions.CPracUfo.Trim())}");
         if (!string.IsNullOrWhiteSpace(taxOptions.RodneCislo))
             query.Add($"rodneCislo={Uri.EscapeDataString(taxOptions.RodneCislo.Trim())}");
+        if (!string.IsNullOrWhiteSpace(taxOptions.CNace))
+            query.Add($"cNace={Uri.EscapeDataString(taxOptions.CNace.Trim())}");
 
         return $"/api/export/tax-xml?{string.Join('&', query)}";
     }

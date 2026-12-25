@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace Invoicr.Web.Services;
 
-// Třída, která vezme dodavatele a faktury z CSV repozitářů a složí z nich EPO XML (DPFDP7) pro finančák.
+// Třída, která vezme dodavatele a faktury z CSV repozitářů a složí z nich EPO XML (DPFDP7) podle oficiálního schématu dpfdp7_epo2.xsd.
 // Používám čistý System.Xml.Linq (XDocument), protože na tuhle strukturu je to přehlednější a bez zbytečných závislostí.
 public class EpoXmlExporter
 {
@@ -38,8 +38,8 @@ public class EpoXmlExporter
         decimal rawIncome = invoiceRepository.Items.Sum(i => i.HoursWorked * i.HourRate);
         decimal totalIncome = Math.Round(rawIncome, 0, MidpointRounding.AwayFromZero);
 
-        // paušální výdaje podle § 7 ZDP (výchozí 60 % pro volnou živnost)
-        int expenseRate = Math.Clamp(opts.ExpenseRatePercent, 0, 80);
+        // paušální výdaje podle § 7 ZDP (povolené sazby jsou 30, 40, 60 nebo 80 %, výchozí 60 %)
+        int expenseRate = NormalizeExpenseRate(opts.ExpenseRatePercent);
         decimal expenses = Math.Round(totalIncome * (expenseRate / 100m), 0, MidpointRounding.AwayFromZero);
 
         // u 60% paušálu je zákonný strop výdajů 1 200 000 Kč, tak to pro jistotu hlídám
@@ -48,12 +48,12 @@ public class EpoXmlExporter
             expenses = 1_200_000m;
         }
 
-        // dílčí základ daně (§ 7) nesmí jít pod nulu; pro výpočet daně se pak zaokrouhluje na celá sta dolů
+        // dílčí základ daně (§ 7) nesmí jít pod nulu; pro výpočet daně se pak zaokrouhluje na celá sta dolů (ř. 56)
         decimal taxBase = Math.Max(0m, totalIncome - expenses);
         decimal roundedTaxBase = Math.Floor(taxBase / 100m) * 100m;
 
-        // 15% daň ze zaokrouhleného základu a odečtení základní slevy na poplatníka (30 840 Kč)
-        decimal taxBeforeCredit = Math.Round(roundedTaxBase * (opts.TaxRatePercent / 100m), 0, MidpointRounding.AwayFromZero);
+        // 15% daň ze zaokrouhleného základu (ř. 57/60) a odečtení základní slevy na poplatníka 30 840 Kč (ř. 64)
+        decimal taxBeforeCredit = Math.Ceiling(roundedTaxBase * (opts.TaxRatePercent / 100m));
         decimal appliedCredit = Math.Max(0m, opts.TaxpayerCredit);
         decimal finalTax = Math.Max(0m, taxBeforeCredit - appliedCredit);
 
@@ -72,7 +72,7 @@ public class EpoXmlExporter
         };
     }
 
-    // Vygeneruje výsledný EPO XML soubor (<Pisemnost><DPFDP7>...</DPFDP7></Pisemnost>) jako UTF-8 pole bajtů pro stažení.
+    // Vygeneruje výsledný EPO XML soubor (<Pisemnost><DPFDP7>...</DPFDP7></Pisemnost>) přesně podle dpfdp7_epo2.xsd.
     public byte[] ExportXml(int? supplierId = null, TaxExportOptions? customOptions = null)
     {
         TaxExportOptions opts = customOptions ?? defaultOptions;
@@ -84,13 +84,13 @@ public class EpoXmlExporter
         var (houseNumber, orientationNumber) = SplitHouseNumber(supplier?.Address?.Number);
 
         // pokud uživatel v UI něco nechal prázdné, spadneme zpět na rozumné defaulty z appsettings.json
-        string cUfo = string.IsNullOrWhiteSpace(opts.CUfo) ? defaultOptions.CUfo : opts.CUfo.Trim();
-        string cPracUfo = string.IsNullOrWhiteSpace(opts.CPracUfo) ? defaultOptions.CPracUfo : opts.CPracUfo.Trim();
-        string rodneCislo = CleanRodneCislo(string.IsNullOrWhiteSpace(opts.RodneCislo) ? defaultOptions.RodneCislo : opts.RodneCislo);
-        int year = opts.TaxYear is >= 2020 and <= 2100 ? opts.TaxYear : DateTime.Today.Year;
-        string today = DateTime.Today.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        string cUfo = CleanDigits(string.IsNullOrWhiteSpace(opts.CUfo) ? defaultOptions.CUfo : opts.CUfo);
+        string cPracUfo = CleanDigits(string.IsNullOrWhiteSpace(opts.CPracUfo) ? defaultOptions.CPracUfo : opts.CPracUfo);
+        string rodneCislo = CleanDigits(string.IsNullOrWhiteSpace(opts.RodneCislo) ? defaultOptions.RodneCislo : opts.RodneCislo);
+        string cNace = CleanDigits(string.IsNullOrWhiteSpace(opts.CNace) ? defaultOptions.CNace : opts.CNace);
+        int year = opts.TaxYear is >= 2024 and <= 2030 ? opts.TaxYear : defaultOptions.TaxYear;
 
-        // VetaD - hlavička přiznání a hlavní vypočítané řádky (základ daně, daň, slevy, doplatek)
+        // VetaD - hlavička přiznání + souhrnné řádky daně a slev (ř. 58, 60, 64, 70, 71, 74, 75, 77, 91)
         var vetaD = new XElement("VetaD",
             new XAttribute("dokument", "DP7"),
             new XAttribute("k_uladis", "DPF"),
@@ -99,42 +99,46 @@ public class EpoXmlExporter
             new XAttribute("zdobd_od", $"01.01.{year}"),
             new XAttribute("zdobd_do", $"31.12.{year}"),
             new XAttribute("c_ufo_cil", cUfo),
-            new XAttribute("kc_zd7", FormatKc(summary.TaxBase)),
-            new XAttribute("kc_zakldan23", FormatKc(summary.TaxBase)),
-            new XAttribute("kc_zakldan", FormatKc(summary.TaxBase)),
-            new XAttribute("kc_zdzaokr", FormatKc(summary.RoundedTaxBase)),
-            new XAttribute("da_sazba", FormatKc(summary.TaxBeforeCredit)),
-            new XAttribute("da_celk", FormatKc(summary.TaxBeforeCredit)),
-            new XAttribute("da_slev35ba", FormatKc(summary.TaxpayerCredit)),
-            new XAttribute("uhrn_slev35ba", FormatKc(summary.TaxpayerCredit)),
-            new XAttribute("da_slevy", FormatKc(summary.FinalTax)),
-            new XAttribute("zbyva_doplatit", FormatKc(summary.FinalTax)),
-            new XAttribute("d_poddp", today)
+            new XAttribute("pln_moc", "N"), // bez daňového poradce
+            new XAttribute("audit", "N"),   // bez povinného auditu
+            new XAttribute("da_slezap", FormatKc(summary.TaxBeforeCredit)),       // ř. 58
+            new XAttribute("da_celod13", FormatKc(summary.TaxBeforeCredit)),      // ř. 60
+            new XAttribute("kc_op15_1a", FormatKc(summary.TaxpayerCredit)),       // ř. 64 - základní sleva na poplatníka 30 840 Kč
+            new XAttribute("uhrn_slevy35ba", FormatKc(summary.TaxpayerCredit)),   // ř. 70 - úhrn slev
+            new XAttribute("da_slevy35ba", FormatKc(summary.FinalTax)),           // ř. 71 - daň po slevách
+            new XAttribute("da_slevy35c", FormatKc(summary.FinalTax)),            // ř. 74
+            new XAttribute("kc_dan_celk", FormatKc(summary.FinalTax)),            // ř. 75 - daň celkem
+            new XAttribute("kc_dan_po_db", FormatKc(summary.FinalTax)),           // ř. 77 - daň po bonusu
+            new XAttribute("kc_zbyvpred", FormatKc(summary.FinalTax))             // ř. 91 - zbývá doplatit
         );
 
-        // VetaP - údaje poplatníka vytažené ze SupplierRepository + kódy FÚ a RČ
+        // VetaP - identifikační údaje poplatníka ze SupplierRepository (pozor: c_ufo patří do VetaD, sem jde jen c_pracufo)
         var vetaP = new XElement("VetaP",
-            new XAttribute("c_ufo", cUfo),
             new XAttribute("c_pracufo", cPracUfo),
             new XAttribute("rod_c", rodneCislo),
             new XAttribute("prijmeni", lastName),
             new XAttribute("jmeno", firstName),
             new XAttribute("ulice", supplier?.Address?.Street ?? string.Empty),
-            new XAttribute("c_pop", houseNumber),
+            new XAttribute("c_pop", CleanDigits(houseNumber)),
             new XAttribute("naz_obce", supplier?.Address?.City ?? string.Empty),
             new XAttribute("psc", supplier?.Address?.PSC > 0 ? supplier.Address.PSC.ToString(CultureInfo.InvariantCulture) : string.Empty),
+            new XAttribute("k_stat", "CZ"),
             new XAttribute("stat", "ČESKÁ REPUBLIKA")
         );
 
-        // volitelné atributy přidám jen když je máme vyplněné, ať tam zbytečně nejsou prázdné tagy
         if (!string.IsNullOrWhiteSpace(orientationNumber))
         {
             vetaP.Add(new XAttribute("c_orient", orientationNumber));
         }
 
+        // u fyzické osoby musí mít DIČ 9 až 10 číslic (typicky rodné číslo); krátké testovací DIČ ze CSV raději přeskočím, aby nepadla kontrola v EPO
         if (supplier?.DIC is not null)
         {
-            vetaP.Add(new XAttribute("dic", supplier.DIC.Value.ToString(CultureInfo.InvariantCulture)));
+            string dicStr = supplier.DIC.Value.ToString(CultureInfo.InvariantCulture);
+            if (dicStr.Length is >= 9 and <= 10)
+            {
+                vetaP.Add(new XAttribute("dic", dicStr));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(supplier?.Email))
@@ -142,20 +146,47 @@ public class EpoXmlExporter
             vetaP.Add(new XAttribute("email", supplier.Email));
         }
 
-        // VetaT - Příloha č. 1 (příjmy a paušální výdaje ze samostatné činnosti podle § 7)
-        var vetaT = new XElement("VetaT",
-            new XAttribute("prijmy_7", FormatKc(summary.TotalIncome)),
-            new XAttribute("vydaje_7", FormatKc(summary.Expenses)),
-            new XAttribute("rozdil_7", FormatKc(summary.TaxBase)),
-            new XAttribute("vyd_pausal", "A"),
-            new XAttribute("sazba_pausal", summary.ExpenseRatePercent.ToString(CultureInfo.InvariantCulture)),
-            new XAttribute("druh_cinnosti", string.IsNullOrWhiteSpace(opts.ActivityDescription) ? defaultOptions.ActivityDescription : opts.ActivityDescription.Trim()),
-            new XAttribute("kc_prij7", FormatKc(summary.TotalIncome)),
-            new XAttribute("kc_vyd7", FormatKc(summary.Expenses)),
-            new XAttribute("kc_zd7", FormatKc(summary.TaxBase))
+        // VetaO - 2. oddíl přiznání (dílčí základ daně podle § 7 a celkový základ daně: ř. 37, 41, 42, 45)
+        var vetaO = new XElement("VetaO",
+            new XAttribute("kc_zd7", FormatKc(summary.TaxBase)),       // ř. 37
+            new XAttribute("kc_uhrn", FormatKc(summary.TaxBase)),      // ř. 41
+            new XAttribute("kc_zakldan23", FormatKc(summary.TaxBase)), // ř. 42
+            new XAttribute("kc_zakldan", FormatKc(summary.TaxBase))    // ř. 45
         );
 
-        // složení celého XML dokumentu podle EPO struktury
+        // VetaS - 3. a 4. oddíl (snížený a zaokrouhlený základ daně a daň podle § 16: ř. 55, 56, 57)
+        var vetaS = new XElement("VetaS",
+            new XAttribute("kc_zdsniz", FormatKc(summary.TaxBase)),         // ř. 55
+            new XAttribute("kc_zdzaokr", FormatKc(summary.RoundedTaxBase)), // ř. 56
+            new XAttribute("da_dan16", FormatKc(summary.TaxBeforeCredit))   // ř. 57
+        );
+
+        // VetaB - seznam příloh (pokud je vyplněn § 7, EPO vyžaduje priloha1="1")
+        var vetaB = new XElement("VetaB",
+            new XAttribute("priloha1", "1"),
+            new XAttribute("priloh_celk", "1")
+        );
+
+        // VetaT - Příloha č. 1 (příjmy a paušální výdaje podle § 7: ř. 101, 102, 104, 113 + tabulka B)
+        var vetaT = new XElement("VetaT",
+            new XAttribute("vyd7proc", "A"), // A = uplatňuji výdaje procentem z příjmů (paušál)
+            new XAttribute("kc_prij7", FormatKc(summary.TotalIncome)),      // ř. 101
+            new XAttribute("kc_vyd7", FormatKc(summary.Expenses)),          // ř. 102
+            new XAttribute("kc_hosp_rozd", FormatKc(summary.TaxBase)),      // ř. 104
+            new XAttribute("kc_zd7p", FormatKc(summary.TaxBase)),           // ř. 113
+            new XAttribute("pr_prij7", FormatKc(summary.TotalIncome)),      // tabulka B - příjmy
+            new XAttribute("pr_sazba", summary.ExpenseRatePercent.ToString(CultureInfo.InvariantCulture)),
+            new XAttribute("pr_vyd7", FormatKc(summary.Expenses)),          // tabulka B - výdaje
+            new XAttribute("celk_pr_prij7", FormatKc(summary.TotalIncome)),
+            new XAttribute("celk_pr_vyd7", FormatKc(summary.Expenses))
+        );
+
+        if (!string.IsNullOrWhiteSpace(cNace))
+        {
+            vetaT.Add(new XAttribute("c_nace", cNace));
+        }
+
+        // Pořadí vět uvnitř <DPFDP7> je pevně dané XSD schématem (VetaD -> VetaP -> VetaO -> VetaS -> VetaB -> VetaT)
         var doc = new XDocument(
             new XDeclaration("1.0", "UTF-8", null),
             new XElement("Pisemnost",
@@ -165,6 +196,9 @@ public class EpoXmlExporter
                     new XAttribute("verzePis", "01.01"),
                     vetaD,
                     vetaP,
+                    vetaO,
+                    vetaS,
+                    vetaB,
                     vetaT
                 )
             )
@@ -199,6 +233,9 @@ public class EpoXmlExporter
         return supplierRepository.Items.FirstOrDefault();
     }
 
+    // EPO dovoluje pro paušál jen zákonné sazby 30, 40, 60 nebo 80 %
+    private static int NormalizeExpenseRate(int rate) => rate is 30 or 40 or 60 or 80 ? rate : 60;
+
     // formát celých korun bez mezer a desetinných míst (InvariantCulture, ať se nehádá lokalizace)
     private static string FormatKc(decimal amount) =>
         Math.Round(amount, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture);
@@ -228,12 +265,12 @@ public class EpoXmlExporter
         return parts.Length == 2 ? (parts[0], parts[1]) : (parts[0], null);
     }
 
-    // Z rodného čísla vyháže lomítka a mezery, protože EPO v atributu rod_c čeká jen čisté číslice.
-    private static string CleanRodneCislo(string? rc)
+    // Ponechá jen čisté číslice (pro rodné číslo, kódy FÚ, c_pop, c_nace).
+    private static string CleanDigits(string? value)
     {
-        if (string.IsNullOrWhiteSpace(rc))
+        if (string.IsNullOrWhiteSpace(value))
             return string.Empty;
 
-        return new string(rc.Where(char.IsDigit).ToArray());
+        return new string(value.Where(char.IsDigit).ToArray());
     }
 }
