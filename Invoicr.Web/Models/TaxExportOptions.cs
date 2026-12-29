@@ -1,51 +1,60 @@
 namespace Invoicr.Web.Models;
 
-// Nastavení pro webovou část (cesta ke CSV a číslování nových faktur).
-// Oddělil jsem to od AppSettings z konzolovky, abych nemusel sahat na původní třídu a nerozbil ji.
+// Nastavení pro webovou část (cesta k CSV a výchozí hodnoty faktur)
 public class InvoicrWebSettings
 {
-    // relativní cesta z Invoicr.Web do sdílené složky s CSV soubory
     public string CsvFolder { get; set; } = "../data/csv";
-
-    // prefix faktur (stejný princip jako v konzolovce, např. FAK)
     public string InvoicePrefix { get; set; } = "FAK";
-
-    // startovní číslo řady faktur
     public int InvoiceStartNumber { get; set; } = 1;
-
-    // krok číslování
     public int InvoiceStep { get; set; } = 1;
+    public int DefaultDueDays { get; set; } = 14;
+    public decimal DefaultHoursWorked { get; set; } = 160m;
 }
 
-// Nastavení údajů pro export přiznání DPFDP7 pro Finanční úřad.
-// Výchozí hodnoty se berou z appsettings.json, ale v UI si je uživatel může před stažením upravit.
+// Výchozí údaje a konstanty pro export přiznání DPFDP7 (načítají se z appsettings.json)
 public class TaxExportOptions
 {
-    // kód územního finančního orgánu (např. 451 = FÚ pro hl. m. Prahu, 452 = Středočeský kraj)
+    // kód finančního úřadu (451 = Praha)
     public string CUfo { get; set; } = "451";
 
-    // kód konkrétního územního pracoviště FÚ (např. 2001 = Územní pracoviště pro Prahu 1)
+    // kód územního pracoviště FÚ (2001 = Praha 1)
     public string CPracUfo { get; set; } = "2001";
 
-    // rodné číslo poplatníka - může být zadané i s lomítkem, exportér si ho pak očistí (výchozí je dělitelné 11)
+    // rodné číslo poplatníka
     public string RodneCislo { get; set; } = "9001011239";
 
-    // zdaňovací období (formulář DPFDP7 v EPO přijímá 2024 nebo 2025)
+    // zdaňovací období a povolený rozsah roků pro DPFDP7 v EPO
     public int TaxYear { get; set; } = 2025;
+    public int MinTaxYear { get; set; } = 2024;
+    public int MaxTaxYear { get; set; } = 2025;
 
-    // výdajový paušál dle § 7 ZDP v procentech (60 % je standard pro volnou živnost)
+    // výdajový paušál v % (30, 40, 60 nebo 80 %) a maximální základ příjmů pro výpočet stropu (2 000 000 Kč)
     public int ExpenseRatePercent { get; set; } = 60;
+    public decimal MaxFlatExpenseIncomeBase { get; set; } = 2_000_000m;
 
-    // základní roční sleva na poplatníka dle § 35ba odst. 1 písm. a) ZDP (30 840 Kč)
+    // zaokrouhlení základu daně dolů na celé stokoruny
+    public decimal TaxBaseRoundingUnit { get; set; } = 100m;
+
+    // základní sleva na poplatníka a sazba daně
     public decimal TaxpayerCredit { get; set; } = 30840m;
-
-    // základní sazba daně z příjmů fyzických osob (15 %)
     public decimal TaxRatePercent { get; set; } = 15m;
 
-    // kód hlavní ekonomické činnosti CZ-NACE do Přílohy č. 1 (např. 620100 = Programování)
+    // kód činnosti CZ-NACE (620100 = Programování)
     public string CNace { get; set; } = "620100";
 
-    // Udělám si mělkou kopii, aby úpravy ve formuláři nebo v endpointu nepřepisovaly sdílenou konfiguraci z DI.
+    // metadata formuláře EPO (DPFDP7)
+    public string SoftwareName { get; set; } = "Invoicr";
+    public string SoftwareVersion { get; set; } = "1.0";
+    public string DocumentCode { get; set; } = "DP7";
+    public string TaxAgendaCode { get; set; } = "DPF";
+    public string ReturnType { get; set; } = "B";
+    public string FormVersion { get; set; } = "01.01";
+    public string CountryCode { get; set; } = "CZ";
+    public string CountryName { get; set; } = "ČESKÁ REPUBLIKA";
+    public int MinIndividualDicLength { get; set; } = 9;
+    public int MaxIndividualDicLength { get; set; } = 10;
+
+    // kopie nastavení, aby úpravy v UI nepřepisovaly výchozí konfiguraci
     public TaxExportOptions Clone()
     {
         return new TaxExportOptions
@@ -54,16 +63,29 @@ public class TaxExportOptions
             CPracUfo = CPracUfo,
             RodneCislo = RodneCislo,
             TaxYear = TaxYear,
+            MinTaxYear = MinTaxYear,
+            MaxTaxYear = MaxTaxYear,
             ExpenseRatePercent = ExpenseRatePercent,
+            MaxFlatExpenseIncomeBase = MaxFlatExpenseIncomeBase,
+            TaxBaseRoundingUnit = TaxBaseRoundingUnit,
             TaxpayerCredit = TaxpayerCredit,
             TaxRatePercent = TaxRatePercent,
-            CNace = CNace
+            CNace = CNace,
+            SoftwareName = SoftwareName,
+            SoftwareVersion = SoftwareVersion,
+            DocumentCode = DocumentCode,
+            TaxAgendaCode = TaxAgendaCode,
+            ReturnType = ReturnType,
+            FormVersion = FormVersion,
+            CountryCode = CountryCode,
+            CountryName = CountryName,
+            MinIndividualDicLength = MinIndividualDicLength,
+            MaxIndividualDicLength = MaxIndividualDicLength
         };
     }
 }
 
-// Jednoduché DTO pro výsledky výpočtu daně.
-// Používám ho jak pro náhled v UI nad tabulkou faktur, tak přímo při generování XML, ať je výpočet na jednom místě.
+// Výsledek výpočtu daně pro zobrazení v UI i pro XML export
 public class TaxCalculationSummary
 {
     public string SupplierName { get; set; } = "Nevybrán";

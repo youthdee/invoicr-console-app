@@ -13,13 +13,22 @@
 <div class="page-header">
     <h1>Přehled faktur</h1>
     <div class="header-actions">
-        @* data-enhance-nav="false" + download je potřeba, aby Blazor router nezkoušel odkaz odchytit jako stránku a rovnou stáhl XML *@
-        <a class="btn btn-export btn-lg"
-           href="@BuildExportUrl()"
-           download="DPFDP7_export.xml"
-           data-enhance-nav="false">
-            Exportovat EPO XML pro Finanční úřad
-        </a>
+        @if (CanExportXml())
+        {
+            @* vypnutí enhanced navigace, aby prohlížeč soubor rovnou stáhl *@
+            <a class="btn btn-export btn-lg"
+               href="@BuildExportUrl()"
+               download="DPFDP7_export.xml"
+               data-enhance-nav="false">
+                Exportovat EPO XML pro Finanční úřad
+            </a>
+        }
+        else
+        {
+            <button class="btn btn-export btn-lg" @onclick="ShowExportValidationErrors">
+                Exportovat EPO XML pro Finanční úřad
+            </button>
+        }
         <button class="btn btn-outline" @onclick="() => showTaxSettings = !showTaxSettings">
             @(showTaxSettings ? "Skrýt údaje pro Finanční úřad" : "Údaje pro Finanční úřad")
         </button>
@@ -29,19 +38,37 @@
     </div>
 </div>
 
-@if (!string.IsNullOrEmpty(statusMessage))
+@if (errorMessages.Count > 0)
 {
-    <div class="alert @(isError ? "alert-danger" : "alert-success")">@statusMessage</div>
+    <div class="alert alert-danger">
+        @if (errorMessages.Count == 1)
+        {
+            @errorMessages[0]
+        }
+        else
+        {
+            <ul class="alert-list">
+                @foreach (var err in errorMessages)
+                {
+                    <li>@err</li>
+                }
+            </ul>
+        }
+    </div>
+}
+else if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
 }
 
 <div class="summary-grid">
     <div class="stat-card">
-        <div class="stat-label">Celkové příjmy (@summary.InvoiceCount faktur)</div>
+        <div class="stat-label">Celkové příjmy (@FormatInvoiceCount(summary.InvoiceCount))</div>
         <div class="stat-value">@summary.TotalIncome.ToString("N0") Kč</div>
         <div class="stat-sub">Poplatník: @summary.SupplierName</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Paušální výdaje (@summary.ExpenseRatePercent % § 7)</div>
+        <div class="stat-label">Paušální výdaje (@summary.ExpenseRatePercent % dle § 7)</div>
         <div class="stat-value">@summary.Expenses.ToString("N0") Kč</div>
         <div class="stat-sub">Dílčí základ daně: @summary.TaxBase.ToString("N0") Kč</div>
     </div>
@@ -64,40 +91,40 @@
         <div class="form-grid">
             <div class="form-group">
                 <label>Dodavatel (poplatník)</label>
-                <select class="form-control" @bind="selectedExportSupplierId" @bind:after="RefreshSummary">
+                <select class="form-control" @bind="selectedExportSupplierId" @bind:after="OnTaxSettingsChanged">
                     @foreach (var s in SupplierRepo.Items)
                     {
-                        <option value="@s.Id">@s.Name (IČO: @s.ICO)</option>
+                        <option value="@s.Id">@s.Name (IČO: @s.ICO.ToString("D8"))</option>
                     }
                 </select>
             </div>
             <div class="form-group">
-                <label>Zdaňovací rok</label>
-                <input type="number" class="form-control" @bind="taxOptions.TaxYear" @bind:after="RefreshSummary" />
+                <label>Zdaňovací rok (@taxOptions.MinTaxYear–@taxOptions.MaxTaxYear)</label>
+                <input type="number" min="@taxOptions.MinTaxYear" max="@taxOptions.MaxTaxYear" class="form-control" @bind="taxOptions.TaxYear" @bind:after="OnTaxSettingsChanged" />
             </div>
             <div class="form-group">
                 <label>Kód finančního úřadu (c_ufo)</label>
-                <input class="form-control" @bind="taxOptions.CUfo" />
+                <input class="form-control" @bind="taxOptions.CUfo" @bind:after="OnTaxSettingsChanged" placeholder="např. 451" />
             </div>
             <div class="form-group">
                 <label>Územní pracoviště (c_pracufo)</label>
-                <input class="form-control" @bind="taxOptions.CPracUfo" />
+                <input class="form-control" @bind="taxOptions.CPracUfo" @bind:after="OnTaxSettingsChanged" placeholder="např. 2001" />
             </div>
             <div class="form-group">
                 <label>Rodné číslo (RČ)</label>
-                <input class="form-control" @bind="taxOptions.RodneCislo" placeholder="např. 9001011239" />
+                <input class="form-control" @bind="taxOptions.RodneCislo" @bind:after="OnTaxSettingsChanged" placeholder="např. 900101/1239" />
             </div>
             <div class="form-group">
                 <label>Kód činnosti (CZ-NACE)</label>
-                <input class="form-control" @bind="taxOptions.CNace" placeholder="např. 620100" />
+                <input class="form-control" @bind="taxOptions.CNace" @bind:after="OnTaxSettingsChanged" placeholder="např. 620100" />
             </div>
             <div class="form-group">
                 <label>Výdajový paušál (%)</label>
-                <select class="form-control" @bind="taxOptions.ExpenseRatePercent" @bind:after="RefreshSummary">
+                <select class="form-control" @bind="taxOptions.ExpenseRatePercent" @bind:after="OnTaxSettingsChanged">
                     <option value="80">80 % (řemeslná živnost / zemědělství)</option>
                     <option value="60">60 % (volná živnost – výchozí)</option>
                     <option value="40">40 % (jiná samostatná činnost)</option>
-                    <option value="30">30 % (nájem)</option>
+                    <option value="30">30 % (nájem obchodního majetku)</option>
                 </select>
             </div>
         </div>
@@ -112,18 +139,18 @@
         @if (SupplierRepo.Items.Count == 0 || ClientRepo.Items.Count == 0)
         {
             <div class="alert alert-danger">
-                Pro vytvoření faktury musí existovat alespoň jeden dodavatel a jeden odběratel.
+                Před vystavením faktury nejprve přidejte alespoň jednoho dodavatele a jednoho odběratele.
             </div>
         }
         else
         {
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Číslo faktury</label>
+                    <label>Číslo faktury *</label>
                     <input class="form-control" @bind="newNumber" />
                 </div>
                 <div class="form-group">
-                    <label>Dodavatel</label>
+                    <label>Dodavatel *</label>
                     <select class="form-control" @bind="newSupplierId" @bind:after="OnSupplierChanged">
                         @foreach (var s in SupplierRepo.Items)
                         {
@@ -132,7 +159,7 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Odběratel</label>
+                    <label>Odběratel *</label>
                     <select class="form-control" @bind="newClientId">
                         @foreach (var c in ClientRepo.Items)
                         {
@@ -141,20 +168,20 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Datum vystavení</label>
-                    <input type="date" class="form-control" @bind="newIssueDate" />
+                    <label>Datum vystavení *</label>
+                    <input type="date" class="form-control" @bind="newIssueDate" @bind:after="OnIssueDateChanged" />
                 </div>
                 <div class="form-group">
-                    <label>Datum splatnosti</label>
+                    <label>Datum splatnosti *</label>
                     <input type="date" class="form-control" @bind="newDueDate" />
                 </div>
                 <div class="form-group">
-                    <label>Odpracované hodiny</label>
-                    <input type="number" step="0.5" min="0" class="form-control" @bind="newHoursWorked" />
+                    <label>Počet odpracovaných hodin *</label>
+                    <input type="number" step="0.5" min="0.5" class="form-control" @bind="newHoursWorked" />
                 </div>
                 <div class="form-group">
-                    <label>Hodinová sazba (Kč)</label>
-                    <input type="number" step="1" min="0" class="form-control" @bind="newHourRate" />
+                    <label>Hodinová sazba (Kč/h) *</label>
+                    <input type="number" step="1" min="1" class="form-control" @bind="newHourRate" />
                 </div>
                 <div class="form-group">
                     <label>Poznámka</label>
@@ -163,8 +190,8 @@
             </div>
 
             <div class="form-actions">
-                <button class="btn btn-primary" @onclick="AddInvoice">Uložit fakturu do CSV</button>
-                <button class="btn btn-outline" @onclick="() => showAddForm = false">Zrušit</button>
+                <button class="btn btn-primary" @onclick="AddInvoice">Uložit fakturu</button>
+                <button class="btn btn-outline" @onclick="CancelAddForm">Zrušit</button>
             </div>
         }
     </div>
@@ -173,7 +200,7 @@
 <div class="card">
     @if (InvoiceRepo.Items.Count == 0)
     {
-        <p class="muted">V souboru invoices.csv zatím nejsou žádné faktury.</p>
+        <p class="muted">Zatím nejsou evidovány žádné faktury.</p>
     }
     else
     {
@@ -181,13 +208,13 @@
             <table>
                 <thead>
                     <tr>
-                        <th>Číslo</th>
-                        <th>Vystaveno</th>
-                        <th>Splatnost</th>
+                        <th>Číslo faktury</th>
+                        <th>Datum vystavení</th>
+                        <th>Datum splatnosti</th>
                         <th>Dodavatel</th>
                         <th>Odběratel</th>
-                        <th class="text-right">Hodiny</th>
-                        <th class="text-right">Sazba</th>
+                        <th class="text-right">Počet hodin</th>
+                        <th class="text-right">Hodinová sazba</th>
                         <th class="text-right">Celkem</th>
                         <th>Poznámka</th>
                         <th></th>
@@ -202,9 +229,9 @@
                             <td class="nowrap">@inv.DueDate.ToString("dd.MM.yyyy")</td>
                             <td>@inv.Supplier.Name</td>
                             <td>@inv.Client.Name</td>
-                            <td class="text-right nowrap">@inv.HoursWorked.ToString("N1")</td>
-                            <td class="text-right nowrap">@inv.HourRate.ToString("N0") Kč</td>
-                            <td class="text-right nowrap"><strong>@((inv.HoursWorked * inv.HourRate).ToString("N0")) Kč</strong></td>
+                            <td class="text-right nowrap">@inv.HoursWorked.ToString("N1") h</td>
+                            <td class="text-right nowrap">@inv.HourRate.ToString("N0") Kč/h</td>
+                            <td class="text-right nowrap"><strong>@inv.Total.ToString("N0") Kč</strong></td>
                             <td class="muted">@inv.Note</td>
                             <td class="actions-cell">
                                 <button class="btn btn-danger btn-sm" @onclick="() => DeleteInvoice(inv)">Smazat</button>
@@ -218,48 +245,68 @@
 </div>
 
 @code {
-    // lokální kopie údajů pro FÚ a spočítaný daňový souhrn
     private TaxExportOptions taxOptions = new();
     private TaxCalculationSummary summary = new();
     private int? selectedExportSupplierId;
 
-    // stav UI (rozbalovací panely a stavová hláška)
     private bool showTaxSettings;
     private bool showAddForm;
-    private string? statusMessage;
-    private bool isError;
+    private string? successMessage;
+    private List<string> errorMessages = new();
 
-    // pole pro formulář nové faktury
+    // pole nové faktury
     private string newNumber = string.Empty;
     private int newSupplierId;
     private int newClientId;
     private DateTime newIssueDate = DateTime.Today;
-    private DateTime newDueDate = DateTime.Today.AddDays(14);
-    private decimal newHoursWorked = 160;
-    private decimal newHourRate = 400;
+    private DateTime newDueDate = DateTime.Today;
+    private decimal newHoursWorked;
+    private decimal newHourRate;
     private string newNote = string.Empty;
 
     protected override void OnInitialized()
     {
-        // vždy přenačtu všechny tři CSV soubory, kdyby je mezitím změnila konzolovka nebo jiný tab
-        SupplierRepo.Load();
-        ClientRepo.Load();
-        InvoiceRepo.Load();
+        try
+        {
+            // načtení aktuálních dat z CSV
+            SupplierRepo.Load();
+            ClientRepo.Load();
+            InvoiceRepo.Load();
 
-        taxOptions = DefaultTaxOptions.Value.Clone();
-        selectedExportSupplierId = SupplierRepo.Items.FirstOrDefault()?.Id;
-        RefreshSummary();
+            taxOptions = DefaultTaxOptions.Value.Clone();
+            selectedExportSupplierId = SupplierRepo.Items.FirstOrDefault()?.Id;
+            RefreshSummary();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Nepodařilo se načíst faktury: {ex.Message}");
+        }
     }
 
-    // přepočítá náhledové karty daně nad tabulkou
     private void RefreshSummary()
     {
         summary = XmlExporter.CalculateSummary(selectedExportSupplierId, taxOptions);
     }
 
+    private void OnTaxSettingsChanged()
+    {
+        errorMessages.Clear();
+        RefreshSummary();
+    }
+
+    private bool CanExportXml() =>
+        XmlExporter.ValidateExportInputs(selectedExportSupplierId, taxOptions).Count == 0;
+
+    private void ShowExportValidationErrors()
+    {
+        successMessage = null;
+        errorMessages = XmlExporter.ValidateExportInputs(selectedExportSupplierId, taxOptions);
+        showTaxSettings = true;
+    }
+
     private void ToggleNewInvoiceForm()
     {
-        statusMessage = null;
+        ClearMessages();
         showAddForm = !showAddForm;
         if (showAddForm)
         {
@@ -267,118 +314,132 @@
         }
     }
 
-    // předvyplní formulář rozumnými hodnotami (stejně jako v konzolovce - dnešek, +14 dní splatnost, sazba dodavatele)
+    private void CancelAddForm()
+    {
+        ClearMessages();
+        showAddForm = false;
+    }
+
+    // předvyplnění výchozích hodnot nové faktury z nastavení
     private void PrepareNewInvoiceDefaults()
     {
+        InvoicrWebSettings cfg = WebSettings.Value;
         Supplier? defaultSupplier = SupplierRepo.Items.FirstOrDefault();
         Client? defaultClient = ClientRepo.Items.FirstOrDefault();
 
         newSupplierId = defaultSupplier?.Id ?? 0;
         newClientId = defaultClient?.Id ?? 0;
         newHourRate = defaultSupplier?.HourRate ?? 0;
-        newHoursWorked = 160;
+        newHoursWorked = cfg.DefaultHoursWorked;
         newIssueDate = DateTime.Today;
-        newDueDate = DateTime.Today.AddDays(14);
-        newNote = $"Vytvořeno {DateTime.Today:dd.MM.yyyy}";
+        newDueDate = DateTime.Today.AddDays(cfg.DefaultDueDays);
+        newNote = $"Vystaveno {DateTime.Today:dd.MM.yyyy}";
         newNumber = GenerateNextInvoiceNumber();
     }
 
-    // při přepnutí dodavatele rovnou dosadíme jeho výchozí hodinovou sazbu, pokud ji má
+    // po změně dodavatele dosadíme jeho výchozí hodinovou sazbu
     private void OnSupplierChanged()
     {
         Supplier? supplier = SupplierRepo.Get(newSupplierId);
-        if (supplier?.HourRate is not null)
+        newHourRate = supplier?.HourRate ?? 0;
+    }
+
+    // když uživatel posune datum vystavení za splatnost, posuneme splatnost automaticky
+    private void OnIssueDateChanged()
+    {
+        if (newDueDate.Date < newIssueDate.Date)
         {
-            newHourRate = supplier.HourRate.Value;
+            newDueDate = newIssueDate.AddDays(WebSettings.Value.DefaultDueDays);
         }
     }
 
-    // složí další číslo faktury (např. FAK0011) tak, aby nekolidovalo ani po smazání starších faktur
     private string GenerateNextInvoiceNumber()
     {
         InvoicrWebSettings cfg = WebSettings.Value;
         int nextSeq = Math.Max(
             cfg.InvoiceStartNumber + cfg.InvoiceStep * InvoiceRepo.Items.Count,
             InvoiceRepo.NextId());
-        return $"{cfg.InvoicePrefix}{nextSeq:D4}";
+
+        string candidate = $"{cfg.InvoicePrefix}{nextSeq:D4}";
+        while (InvoiceRepo.Items.Any(i => i.Number.Equals(candidate, StringComparison.OrdinalIgnoreCase)))
+        {
+            nextSeq += Math.Max(1, cfg.InvoiceStep);
+            candidate = $"{cfg.InvoicePrefix}{nextSeq:D4}";
+        }
+
+        return candidate;
     }
 
-    // validace a uložení nové faktury přes InvoiceRepository do invoices.csv
     private void AddInvoice()
     {
-        isError = false;
-        statusMessage = null;
+        ClearMessages();
 
         Supplier? supplier = SupplierRepo.Get(newSupplierId);
         Client? client = ClientRepo.Get(newClientId);
 
-        if (supplier == null || client == null)
-        {
-            isError = true;
-            statusMessage = "Vyberte platného dodavatele a odběratele.";
-            return;
-        }
+        var errors = new List<string>();
+        if (supplier == null)
+            errors.Add("Vyberte dodavatele.");
+        if (client == null)
+            errors.Add("Vyberte odběratele.");
 
-        if (string.IsNullOrWhiteSpace(newNumber))
+        string trimmedNumber = (newNumber ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(trimmedNumber) &&
+            InvoiceRepo.Items.Any(i => i.Number.Equals(trimmedNumber, StringComparison.OrdinalIgnoreCase)))
         {
-            isError = true;
-            statusMessage = "Zadejte číslo faktury.";
-            return;
-        }
-
-        if (newHoursWorked <= 0 || newHourRate < 0)
-        {
-            isError = true;
-            statusMessage = "Hodiny musí být kladné a sazba nesmí být záporná.";
-            return;
+            errors.Add($"Faktura s číslem '{trimmedNumber}' již v evidenci existuje.");
         }
 
         var invoice = new Invoice
         {
             Id = InvoiceRepo.NextId(),
-            Number = newNumber.Trim(),
-            SupplierId = supplier.Id,
-            Supplier = supplier,
-            ClientId = client.Id,
-            Client = client,
+            Number = trimmedNumber,
+            SupplierId = supplier?.Id ?? 0,
+            Supplier = supplier!,
+            ClientId = client?.Id ?? 0,
+            Client = client!,
             IssueDate = newIssueDate,
             DueDate = newDueDate,
             HoursWorked = newHoursWorked,
             HourRate = newHourRate,
-            Currency = Currency.CZK,
-            Note = string.IsNullOrWhiteSpace(newNote) ? $"Vytvořeno {DateTime.Today:dd.MM.yyyy}" : newNote.Trim()
+            Note = string.IsNullOrWhiteSpace(newNote) ? null : newNote.Trim()
         };
 
-        if (InvoiceRepo.Create(invoice) != null)
+        errors.AddRange(invoice.Validate());
+        if (errors.Count > 0)
         {
-            statusMessage = $"Faktura {invoice.Number} byla uložena do CSV.";
+            errorMessages = errors;
+            return;
+        }
+
+        try
+        {
+            InvoiceRepo.Create(invoice);
+            successMessage = $"Faktura {invoice.Number} byla uložena.";
             showAddForm = false;
             RefreshSummary();
         }
-        else
+        catch (Exception ex)
         {
-            isError = true;
-            statusMessage = "Nepodařilo se uložit fakturu do CSV.";
+            SetError($"Nepodařilo se uložit fakturu {invoice.Number}: {ex.Message}");
         }
     }
 
-    // smazání faktury z CSV a okamžitý přepočet daňového souhrnu
     private void DeleteInvoice(Invoice invoice)
     {
-        isError = false;
-        if (InvoiceRepo.Delete(invoice.Id) == true)
+        ClearMessages();
+        try
         {
-            statusMessage = $"Faktura {invoice.Number} byla smazána.";
+            InvoiceRepo.Delete(invoice.Id);
+            successMessage = $"Faktura {invoice.Number} byla odstraněna.";
             RefreshSummary();
         }
-        else
+        catch (Exception ex)
         {
-            isError = true;
-            statusMessage = $"Fakturu {invoice.Number} se nepodařilo smazat.";
+            SetError($"Nepodařilo se odstranit fakturu {invoice.Number}: {ex.Message}");
         }
     }
 
-    // poskládá URL pro Minimal API endpoint /api/export/tax-xml včetně případných úprav z UI
     private string BuildExportUrl()
     {
         var query = new List<string>
@@ -399,5 +460,24 @@
             query.Add($"cNace={Uri.EscapeDataString(taxOptions.CNace.Trim())}");
 
         return $"/api/export/tax-xml?{string.Join('&', query)}";
+    }
+
+    private static string FormatInvoiceCount(int count) => count switch
+    {
+        1 => "1 faktura",
+        >= 2 and <= 4 => $"{count} faktury",
+        _ => $"{count} faktur"
+    };
+
+    private void ClearMessages()
+    {
+        successMessage = null;
+        errorMessages.Clear();
+    }
+
+    private void SetError(string message)
+    {
+        successMessage = null;
+        errorMessages = new List<string> { message };
     }
 }

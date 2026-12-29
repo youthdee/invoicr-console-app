@@ -11,9 +11,27 @@
     </button>
 </div>
 
-@if (!string.IsNullOrEmpty(statusMessage))
+@if (errorMessages.Count > 0)
 {
-    <div class="alert @(isError ? "alert-danger" : "alert-success")">@statusMessage</div>
+    <div class="alert alert-danger">
+        @if (errorMessages.Count == 1)
+        {
+            @errorMessages[0]
+        }
+        else
+        {
+            <ul class="alert-list">
+                @foreach (var err in errorMessages)
+                {
+                    <li>@err</li>
+                }
+            </ul>
+        }
+    </div>
+}
+else if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
 }
 
 @if (showForm)
@@ -24,11 +42,11 @@
         <div class="form-grid">
             <div class="form-group">
                 <label>Jméno / Název *</label>
-                <input class="form-control" @bind="name" />
+                <input class="form-control" @bind="name" placeholder="např. Jakub Veselý" />
             </div>
             <div class="form-group">
                 <label>IČO *</label>
-                <input type="number" class="form-control" @bind="ico" />
+                <input type="number" min="1" max="99999999" class="form-control" @bind="ico" placeholder="např. 12345679" />
             </div>
             <div class="form-group">
                 <label class="checkbox-row">
@@ -39,45 +57,45 @@
             @if (vatPayer)
             {
                 <div class="form-group">
-                    <label>DIČ (číselná část)</label>
-                    <input type="number" class="form-control" @bind="dic" />
+                    <label>DIČ (číselná část bez CZ) *</label>
+                    <input type="number" min="10000000" max="9999999999" class="form-control" @bind="dic" placeholder="např. 9001011239" />
                 </div>
             }
             <div class="form-group">
                 <label>Ulice *</label>
-                <input class="form-control" @bind="street" />
+                <input class="form-control" @bind="street" placeholder="např. Kaštanová" />
             </div>
             <div class="form-group">
                 <label>Číslo popisné *</label>
-                <input class="form-control" @bind="houseNumber" />
+                <input class="form-control" @bind="houseNumber" placeholder="např. 1234" />
             </div>
             <div class="form-group">
-                <label>Město *</label>
-                <input class="form-control" @bind="city" />
+                <label>Město / obec *</label>
+                <input class="form-control" @bind="city" placeholder="např. Jesenice" />
             </div>
             <div class="form-group">
                 <label>PSČ *</label>
-                <input type="number" class="form-control" @bind="psc" />
+                <input type="number" min="10000" max="99999" class="form-control" @bind="psc" placeholder="např. 25242" />
             </div>
             <div class="form-group">
                 <label>E-mail *</label>
-                <input type="email" class="form-control" @bind="email" />
+                <input type="email" class="form-control" @bind="email" placeholder="např. jmeno@domena.cz" />
             </div>
             <div class="form-group">
-                <label>Výchozí hodinová sazba (Kč)</label>
-                <input type="number" step="1" min="0" class="form-control" @bind="hourRate" />
+                <label>Výchozí hodinová sazba (Kč/h)</label>
+                <input type="number" step="1" min="1" class="form-control" @bind="hourRate" placeholder="např. 650" />
             </div>
             <div class="form-group">
                 <label>Předčíslí účtu (nepovinné)</label>
-                <input type="number" class="form-control" @bind="bankPrefix" />
+                <input type="number" min="1" max="999999" class="form-control" @bind="bankPrefix" />
             </div>
             <div class="form-group">
-                <label>Číslo účtu</label>
-                <input type="number" class="form-control" @bind="accountNumber" />
+                <label>Číslo bankovního účtu</label>
+                <input type="number" min="1" max="9999999999" class="form-control" @bind="accountNumber" placeholder="např. 2801234567" />
             </div>
             <div class="form-group">
                 <label>Kód banky</label>
-                <input type="number" class="form-control" @bind="bankNumber" />
+                <input type="number" min="1" max="9999" class="form-control" @bind="bankNumber" placeholder="např. 2010" />
             </div>
             <div class="form-group">
                 <label>Popis</label>
@@ -86,7 +104,7 @@
         </div>
 
         <div class="form-actions">
-            <button class="btn btn-primary" @onclick="SaveSupplier">Uložit do CSV</button>
+            <button class="btn btn-primary" @onclick="SaveSupplier">Uložit dodavatele</button>
             <button class="btn btn-outline" @onclick="CancelForm">Zrušit</button>
         </div>
     </div>
@@ -95,7 +113,7 @@
 <div class="card">
     @if (SupplierRepo.Items.Count == 0)
     {
-        <p class="muted">V souboru suppliers.csv zatím nejsou žádní dodavatelé.</p>
+        <p class="muted">Zatím nejsou evidováni žádní dodavatelé.</p>
     }
     else
     {
@@ -106,10 +124,10 @@
                         <th>ID</th>
                         <th>Název</th>
                         <th>IČO</th>
-                        <th>DPH / DIČ</th>
+                        <th>Plátce DPH / DIČ</th>
                         <th>Adresa</th>
                         <th>E-mail</th>
-                        <th class="text-right">Sazba</th>
+                        <th class="text-right">Výchozí sazba</th>
                         <th>Bankovní účet</th>
                         <th></th>
                     </tr>
@@ -120,14 +138,14 @@
                         <tr>
                             <td>@supplier.Id</td>
                             <td><strong>@supplier.Name</strong></td>
-                            <td class="nowrap">@supplier.ICO</td>
+                            <td class="nowrap">@supplier.ICO.ToString("D8")</td>
                             <td class="nowrap">
                                 @if (supplier.VatPayer)
                                 {
                                     <span class="badge badge-yes">Ano</span>
                                     @if (supplier.DIC.HasValue)
                                     {
-                                        <span class="muted"> (@supplier.DIC)</span>
+                                        <span class="muted"> (CZ@(supplier.DIC))</span>
                                     }
                                 }
                                 else
@@ -152,22 +170,21 @@
 </div>
 
 @code {
-    // stav formuláře - editingId == null znamená přidání nového dodavatele
     private bool showForm;
     private int? editingId;
-    private string? statusMessage;
-    private bool isError;
+    private string? successMessage;
+    private List<string> errorMessages = new();
 
-    // pole formuláře dodavatele (LegalPerson + sazba + volitelný bankovní účet)
+    // pole formuláře
     private string name = string.Empty;
     private string description = string.Empty;
-    private int ico;
+    private int? ico;
     private bool vatPayer;
-    private int? dic;
+    private long? dic;
     private string street = string.Empty;
     private string houseNumber = string.Empty;
     private string city = string.Empty;
-    private int psc;
+    private int? psc;
     private string email = string.Empty;
     private decimal? hourRate;
     private int? bankPrefix;
@@ -176,15 +193,20 @@
 
     protected override void OnInitialized()
     {
-        // načtu čerstvá data ze CSV
-        SupplierRepo.Load();
-        InvoiceRepo.Load();
+        try
+        {
+            SupplierRepo.Load();
+            InvoiceRepo.Load();
+        }
+        catch (Exception ex)
+        {
+            SetError($"Nepodařilo se načíst dodavatele: {ex.Message}");
+        }
     }
 
-    // otevře čistý formulář pro nového dodavatele
     private void StartAdd()
     {
-        statusMessage = null;
+        ClearMessages();
         if (showForm && editingId == null)
         {
             showForm = false;
@@ -194,13 +216,13 @@
         editingId = null;
         name = string.Empty;
         description = string.Empty;
-        ico = 0;
+        ico = null;
         vatPayer = false;
         dic = null;
         street = string.Empty;
         houseNumber = string.Empty;
         city = string.Empty;
-        psc = 0;
+        psc = null;
         email = string.Empty;
         hourRate = null;
         bankPrefix = null;
@@ -209,10 +231,9 @@
         showForm = true;
     }
 
-    // natáhne údaje vybraného dodavatele do formuláře pro editaci
     private void StartEdit(Supplier supplier)
     {
-        statusMessage = null;
+        ClearMessages();
         editingId = supplier.Id;
         name = supplier.Name;
         description = supplier.Description ?? string.Empty;
@@ -233,107 +254,127 @@
 
     private void CancelForm()
     {
+        ClearMessages();
         showForm = false;
         editingId = null;
     }
 
-    // vytvoření nebo aktualizace dodavatele v suppliers.csv
     private void SaveSupplier()
     {
-        isError = false;
-        statusMessage = null;
+        ClearMessages();
 
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(street) ||
-            string.IsNullOrWhiteSpace(city) || string.IsNullOrWhiteSpace(houseNumber) ||
-            string.IsNullOrWhiteSpace(email))
-        {
-            isError = true;
-            statusMessage = "Vyplňte všechna povinná pole označená hvězdičkou.";
-            return;
-        }
-
-        // bankovní účet je nepovinný, složím ho jen když je vyplněné číslo účtu i kód banky
+        var errors = new List<string>();
         BankAccount? bankAccount = null;
-        if (accountNumber.HasValue && bankNumber.HasValue)
+
+        bool anyBankFieldEntered = bankPrefix.HasValue || accountNumber.HasValue || bankNumber.HasValue;
+        if (anyBankFieldEntered)
         {
-            bankAccount = new BankAccount
+            if (!accountNumber.HasValue || !bankNumber.HasValue)
             {
-                Prefix = bankPrefix,
-                AccountNumber = accountNumber.Value,
-                BankNumber = bankNumber.Value
-            };
+                errors.Add("Při zadání bankovního účtu vyplňte číslo účtu i kód banky.");
+            }
+            else
+            {
+                bankAccount = new BankAccount
+                {
+                    Prefix = bankPrefix,
+                    AccountNumber = accountNumber.Value,
+                    BankNumber = bankNumber.Value
+                };
+            }
         }
 
         var supplier = new Supplier
         {
             Id = editingId ?? SupplierRepo.NextId(),
-            Name = name.Trim(),
-            Description = description.Trim(),
-            ICO = ico,
+            Name = (name ?? string.Empty).Trim(),
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            ICO = ico ?? 0,
             VatPayer = vatPayer,
             DIC = vatPayer ? dic : null,
-            Email = email.Trim(),
+            Email = (email ?? string.Empty).Trim(),
             HourRate = hourRate,
-            HourRateCurrency = hourRate.HasValue ? Currency.CZK : null,
             BankAccount = bankAccount,
             Address = new Address
             {
-                Street = street.Trim(),
-                Number = houseNumber.Trim(),
-                City = city.Trim(),
-                PSC = psc
+                Street = (street ?? string.Empty).Trim(),
+                Number = (houseNumber ?? string.Empty).Trim(),
+                City = (city ?? string.Empty).Trim(),
+                PSC = psc ?? 0
             }
         };
 
-        if (editingId.HasValue)
+        errors.AddRange(supplier.Validate());
+        if (supplier.ICO > 0 && SupplierRepo.Items.Any(s => s.ICO == supplier.ICO && s.Id != editingId))
         {
-            if (SupplierRepo.Update(editingId.Value, supplier) != null)
+            errors.Add($"Dodavatel s IČO {supplier.ICO:D8} již v evidenci existuje.");
+        }
+
+        if (errors.Count > 0)
+        {
+            errorMessages = errors;
+            return;
+        }
+
+        try
+        {
+            if (editingId.HasValue)
             {
-                statusMessage = $"Dodavatel '{supplier.Name}' byl upraven.";
-                CancelForm();
+                SupplierRepo.Update(editingId.Value, supplier);
+                showForm = false;
+                editingId = null;
+                successMessage = $"Dodavatel '{supplier.Name}' byl upraven.";
             }
             else
             {
-                isError = true;
-                statusMessage = "Nepodařilo se upravit dodavatele.";
+                SupplierRepo.Create(supplier);
+                showForm = false;
+                successMessage = $"Dodavatel '{supplier.Name}' byl přidán.";
             }
         }
-        else
+        catch (Exception ex)
         {
-            if (SupplierRepo.Create(supplier) != null)
-            {
-                statusMessage = $"Dodavatel '{supplier.Name}' byl přidán do CSV.";
-                CancelForm();
-            }
-            else
-            {
-                isError = true;
-                statusMessage = "Nepodařilo se uložit dodavatele.";
-            }
+            SetError($"Nepodařilo se uložit dodavatele '{supplier.Name}': {ex.Message}");
         }
     }
 
     private void DeleteSupplier(Supplier supplier)
     {
-        isError = false;
-        InvoiceRepo.Load();
+        ClearMessages();
+        try
+        {
+            InvoiceRepo.Load();
 
-        // hlídám cizí klíč ručně, aby smazání dodavatele nezneplatnilo existující faktury v invoices.csv
-        if (InvoiceRepo.Items.Any(i => i.SupplierId == supplier.Id))
-        {
-            isError = true;
-            statusMessage = $"Dodavatele '{supplier.Name}' nelze smazat, protože je použit na existující faktuře.";
-            return;
-        }
+            // kontrola vazby na faktury před smazáním
+            List<string> linkedInvoices = InvoiceRepo.Items
+                .Where(i => i.SupplierId == supplier.Id)
+                .Select(i => i.Number)
+                .ToList();
 
-        if (SupplierRepo.Delete(supplier.Id) == true)
-        {
-            statusMessage = $"Dodavatel '{supplier.Name}' byl smazán.";
+            if (linkedInvoices.Count > 0)
+            {
+                SetError($"Dodavatele '{supplier.Name}' nelze smazat, protože je uveden na fakturách: {string.Join(", ", linkedInvoices)}.");
+                return;
+            }
+
+            SupplierRepo.Delete(supplier.Id);
+            successMessage = $"Dodavatel '{supplier.Name}' byl odstraněn.";
         }
-        else
+        catch (Exception ex)
         {
-            isError = true;
-            statusMessage = "Nepodařilo se smazat dodavatele.";
+            SetError($"Nepodařilo se odstranit dodavatele '{supplier.Name}': {ex.Message}");
         }
+    }
+
+    private void ClearMessages()
+    {
+        successMessage = null;
+        errorMessages.Clear();
+    }
+
+    private void SetError(string message)
+    {
+        successMessage = null;
+        errorMessages = new List<string> { message };
     }
 }
