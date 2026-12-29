@@ -1,4 +1,8 @@
 ﻿ClientId;DueDate;HourRate;HoursWorked;Id;IssueDate;Note;Number;SupplierId
-0;04.05.2026;400;168;9;20.04.2026;Testovací faktura;FAK0009;0
-0;08.05.2026;400;100;10;24.05.2024;Vytvořeno 24.04.2026;FAK0002;0
-0;08.01.2027;400;160;11;25.12.2026;Vytvořeno 25.12.2026;FAK0011;0
+1;14.04.2025;650;160;1;31.03.2025;Vývoj webového portálu – 1. čtvrtletí;FAK0001;1
+2;13.06.2025;650;180;2;30.05.2025;Implementace API integrace;FAK0002;1
+1;14.08.2025;650;150;3;31.07.2025;Správa a optimalizace databáze;FAK0003;1
+2;14.10.2025;700;200;4;30.09.2025;Vývoj Blazor administrace;FAK0004;1
+2;29.12.2025;700;230;5;15.12.2025;Dokončení projektu a nasazení;FAK0005;1
+1;12.01.2027;650;160;6;29.12.2026;Vytvořeno 29.12.2026;FAK0006;1
+1;12.01.2027;650;160;7;29.12.2026;Vytvořeno 29.12.2026;dgadgdag;1

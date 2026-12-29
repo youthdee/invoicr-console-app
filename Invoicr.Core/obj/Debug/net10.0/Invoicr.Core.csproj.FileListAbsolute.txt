@@ -1,0 +1,12 @@
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/bin/Debug/net10.0/Invoicr.Core.deps.json
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/bin/Debug/net10.0/Invoicr.Core.dll
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/bin/Debug/net10.0/Invoicr.Core.pdb
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.GeneratedMSBuildEditorConfig.editorconfig
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.AssemblyInfoInputs.cache
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.AssemblyInfo.cs
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.csproj.CoreCompileInputs.cache
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.sourcelink.json
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.dll
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/refint/Invoicr.Core.dll
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/Invoicr.Core.pdb
+/Users/jakubvesely/Projects/Czu/invoicr-console-app/Invoicr.Core/obj/Debug/net10.0/ref/Invoicr.Core.dll

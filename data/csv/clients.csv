@@ -1,2 +1,3 @@
 ﻿City;Description;DIC;Email;ICO;Id;Name;Number;PSC;Street;VatPayer
-Praha;Vysoká škola;332211;czu@czu.cz;11223344;0;ČZU v Praze;432;4321;Suchdol 1234;True
+Praha;Česká zemědělská univerzita;60460709;fakturace@czu.cz;60460709;1;ČZU v Praze;129;16500;Kamýcká;True
+Praha;Softwarová společnost;27123456;ucetni@techsolutions.cz;27123456;2;TechSolutions s.r.o.;45/12;11000;Vodičkova;True
