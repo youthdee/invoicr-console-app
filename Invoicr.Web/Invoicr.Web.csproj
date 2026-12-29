@@ -1,24 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Invoicr.ConsoleApp\Invoicr.ConsoleApp.csproj" />
+    <ProjectReference Include="..\Invoicr.Core\Invoicr.Core.csproj" />
   </ItemGroup>
-
-  <!-- Zamezí tomu, aby appsettings.json z konzolovky přepsal webový appsettings.json ve výstupu -->
-  <Target Name="ExcludeConsoleAppSettings" AfterTargets="GetCopyToOutputDirectoryItems">
-    <ItemGroup>
-      <_SourceItemsToCopyToOutputDirectory Remove="@(_SourceItemsToCopyToOutputDirectory)"
-        Condition="'%(Filename)%(Extension)' == 'appsettings.json' and $([System.String]::Copy('%(FullPath)').Contains('Invoicr.ConsoleApp'))" />
-      <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_SourceItemsToCopyToOutputDirectoryAlways)"
-        Condition="'%(Filename)%(Extension)' == 'appsettings.json' and $([System.String]::Copy('%(FullPath)').Contains('Invoicr.ConsoleApp'))" />
-    </ItemGroup>
-  </Target>
 
 </Project>

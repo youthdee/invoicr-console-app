@@ -1,7 +1,18 @@
-bin/
-obj/
+# Apple / macOS
 .DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+__MACOSX/
+
+# IDE a lokální konfigurace
 .idea/
-.global.json
 .vs/
+.vscode/
+.global.json
+.local/
+.nuget/
 appsettings.json
+*.zip
